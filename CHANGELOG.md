@@ -16,6 +16,19 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - **fix(shared): close arithmetic matrix gaps** — added 44 tests in `contracts/tests/arithmetic_overflow_matrix.rs` covering four previously untracked type groups: `DecaySchedule` linear interpolation (DS-A through DS-D, 14 tests), `InstallmentSchedule` cumulative sum (IS-A through IS-C, 7 tests), `DiscretionaryWithdrawal` amount guards (DW-A through DW-C, 7 tests), and `RiskTierDefinition` score boundary comparisons (RT-A through RT-D, 11 tests). `docs/ARITHMETIC_MATRIX.md` updated: 9 sections, 44 operations, 0 gaps. Prior total was 30 operations across 5 sections.
 
 ### Added
+- **Unreleased contracts** — record contracts present in `contracts/` that landed after `0.1.0`:
+  - `dispute_escrow` (`kora-dispute-escrow`) — escrow custody, adjudication, and timeout flows for disputed invoices.
+  - `debtor_attestation` (`kora-debtor-attestation`) — on-chain debtor attestations backing credit scoring.
+  - `dispute_resolution` — dispute resolution workflow contract.
+  - `governance` and `governance_voting` — protocol governance proposals and voting.
+  - `parameter_registry` — on-chain registry for protocol parameters.
+  - `secondary_market` — secondary market for pool positions.
+  - `referral_rewards` — referral reward accounting.
+  - `verifier_nomination` — verifier nomination and onboarding.
+  - `fractionalizer` — fractional ownership of invoice/pool positions.
+  - `vesting` — token/position vesting schedules.
+  - `price_oracle` and `tranche` — price oracle integration and tranched pool structures.
+- **Treasury web dashboard** — new `apps/web/treasury/` React/Vite transparency dashboard surfacing treasury balances, fee sweeps, grants, and governance outcomes.
 - **#914 Dispute cross-contract harness** — add real pool/escrow callback wiring, evidence and outcome scenarios, custody/accounting assertions, failure rollback and token reentry regression cases, and a dedicated integration CI target. Runtime validation remains pending.
 - **#912 / #911 Governance and escrow CI onboarding** — include governance, governance voting, parameter registry, and dispute escrow in workspace validation, WASM budgets, optimization, metrics, and release hashes. Escrow deployment is opt-in pending production financing-pool callback integration.
 - **#919 Dispute state-machine fuzzing** — add exact-error transition modeling, authorization and terminal-state checks, escrow custody invariants with a mock pool, regression seeds, and bounded CI smoke coverage. Runtime validation remains pending.

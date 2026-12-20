@@ -142,11 +142,46 @@ make fmt
 # 2. Lint with clippy (treats warnings as errors)
 make lint
 
-# 3. Run all unit and integration tests
-cargo test --all
+# 3. Build the contracts
+make build
+
+# 4. Run all unit and integration tests
+make test
+
+# 5. Run the full check suite (build, lint, tests, access matrix)
+make check
 ```
 
-All three must pass with no errors or warnings before opening a PR.
+All of these must pass with no errors or warnings before opening a PR.
+
+Other `Makefile` targets you may find useful:
+
+| Target | Purpose |
+|--------|---------|
+| `make test-verbose` | Run tests with stdout output |
+| `make check-access-matrix` | Verify the access-control matrix |
+| `make coverage` | Generate a coverage report |
+| `make coverage-per-contract` | Coverage broken down per contract |
+| `make audit` | Run the dependency/security audit |
+| `make fuzz` | Run the deterministic fuzz smoke harness |
+| `make fuzz-deep FUZZ_TARGET=<contract> FUZZ_RUNS=<n>` | Run libFuzzer against a single contract |
+| `make sizes` | Report compiled WASM sizes |
+| `make clean` | Remove build artifacts |
+
+### Optional Fuzz and Kani Checks
+
+The fuzz harness lives in `contracts/fuzz/`. Run the deterministic smoke harness
+with `make fuzz`; for deeper libFuzzer runs use
+`make fuzz-deep FUZZ_TARGET=<contract> FUZZ_RUNS=<n>`. See
+[`contracts/fuzz/README.md`](contracts/fuzz/README.md) for the available targets
+and options.
+
+Formal proofs for the invoice NFT live in `contracts/invoice_nft/kani/` and can
+be run with `cargo kani --package kora-invoice-nft` (requires a local Kani
+install). The same properties are mirrored as `cargo test` unit tests, so CI
+does not need Kani installed. Both fuzz and Kani runs are optional for most PRs
+but are expected when you touch the relevant code paths.
+=======
 
 ### Pre-commit Hooks
 
@@ -206,7 +241,7 @@ If you discover a bug or security issue and fix it:
 
 Every PR must:
 
-- **Pass all checks** — `make fmt`, `make lint`, and `cargo test --all` with zero failures
+- **Pass all checks** — `make fmt`, `make lint`, `make build`, and `make test` with zero failures
 - **Include tests** — new features need unit and integration tests; bug fixes need regression tests
 - **Be clear and focused** — address one issue or feature per PR
 - **Have a complete template** — fill in the PR template completely (Summary, Changes, Testing, Security Considerations, Breaking Changes)
@@ -314,7 +349,7 @@ make test          # all tests
 make test-verbose  # with stdout output
 ```
 
-Tests must pass with `cargo clippy -- -D warnings` clean.
+Tests must pass with `make lint` (`cargo clippy -- -D warnings`) clean.
 
 ---
 

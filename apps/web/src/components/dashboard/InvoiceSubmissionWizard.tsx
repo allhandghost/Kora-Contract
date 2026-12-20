@@ -21,6 +21,7 @@ import {
   MintResult,
   METADATA_HASH_LENGTH_BYTES,
 } from '../../types/invoiceWizard';
+import { DataTable, DataTableColumn } from '../common/DataTable';
 import {
   InvoiceWizardService,
   MetadataHashUnsupportedError,
@@ -44,7 +45,81 @@ const IDLE_DOCUMENT: DocumentUpload = {
   status: 'idle',
 };
 
-export const InvoiceSubmissionWizard: React.FC = () => {
+/** Row shape for the dashboard invoice list rendered alongside the wizard. */
+export interface InvoiceDashboardRow {
+  id: string;
+  debtorName: string;
+  amount: bigint;
+  currency: string;
+  dueDateTimestamp: number;
+  status: string;
+}
+
+export type InvoiceSortField = 'debtorName' | 'amount' | 'dueDateTimestamp' | 'status';
+
+export interface InvoiceSortState {
+  field: InvoiceSortField;
+  direction: 'asc' | 'desc';
+}
+
+export interface InvoiceFilterState {
+  search: string;
+  status: string;
+}
+
+const DEFAULT_SORT: InvoiceSortState = { field: 'dueDateTimestamp', direction: 'asc' };
+const DEFAULT_FILTER: InvoiceFilterState = { search: '', status: 'all' };
+
+/**
+ * Pure sort/filter pipeline for the invoice dashboard list. Kept outside the
+ * component so it can be memoized and unit-tested in isolation.
+ */
+export function deriveInvoiceList(
+  invoices: readonly InvoiceDashboardRow[],
+  sort: InvoiceSortState,
+  filter: InvoiceFilterState,
+): InvoiceDashboardRow[] {
+  const search = filter.search.trim().toLowerCase();
+  const filtered = invoices.filter((invoice) => {
+    if (filter.status !== 'all' && invoice.status !== filter.status) return false;
+    if (search.length === 0) return true;
+    return (
+      invoice.debtorName.toLowerCase().includes(search) ||
+      invoice.id.toLowerCase().includes(search)
+    );
+  });
+
+  const direction = sort.direction === 'desc' ? -1 : 1;
+  return filtered.sort((a, b) => {
+    let cmp = 0;
+    if (sort.field === 'amount') {
+      cmp = a.amount < b.amount ? -1 : a.amount > b.amount ? 1 : 0;
+    } else if (sort.field === 'dueDateTimestamp') {
+      cmp = a.dueDateTimestamp - b.dueDateTimestamp;
+    } else {
+      cmp = String(a[sort.field]).localeCompare(String(b[sort.field]));
+    }
+    return cmp * direction;
+  });
+}
+
+export interface InvoiceSubmissionWizardProps {
+  /** Optional invoice list rendered in the dashboard table. */
+  invoices?: readonly InvoiceDashboardRow[];
+  /** Active sort state; defaults to due date ascending. */
+  sort?: InvoiceSortState;
+  /** Active filter state; defaults to no filtering. */
+  filter?: InvoiceFilterState;
+  /** Optional comparator override used by tests to observe sort invocations. */
+  compareInvoices?: (a: InvoiceDashboardRow, b: InvoiceDashboardRow) => number;
+}
+
+export const InvoiceSubmissionWizard: React.FC<InvoiceSubmissionWizardProps> = ({
+  invoices,
+  sort = DEFAULT_SORT,
+  filter = DEFAULT_FILTER,
+  compareInvoices,
+}) => {
   const [step, setStep] = useState<WizardStep>('details');
   const [details, setDetails] = useState<InvoiceDetails>({
     debtorName: '',
@@ -290,6 +365,44 @@ export const InvoiceSubmissionWizard: React.FC = () => {
 
   const roundedProgress = Math.min(100, Math.round(document.progress ?? 0));
 
+  // Memoize the full sort/filter pipeline so unrelated re-renders (modal
+  // open/close, wizard step changes, etc.) do not re-sort every invoice.
+  const derivedInvoices = useMemo(() => {
+    if (!invoices) return [];
+    if (!compareInvoices) return deriveInvoiceList(invoices, sort, filter);
+    const search = filter.search.trim().toLowerCase();
+    const filtered = invoices.filter((invoice) => {
+      if (filter.status !== 'all' && invoice.status !== filter.status) return false;
+      if (search.length === 0) return true;
+      return (
+        invoice.debtorName.toLowerCase().includes(search) ||
+        invoice.id.toLowerCase().includes(search)
+      );
+    });
+    const direction = sort.direction === 'desc' ? -1 : 1;
+    return filtered.sort((a, b) => compareInvoices(a, b) * direction);
+  }, [invoices, sort.field, sort.direction, filter.search, filter.status, compareInvoices]);
+
+  const invoiceColumns = useMemo<DataTableColumn<InvoiceDashboardRow>[]>(
+    () => [
+      { key: 'debtorName', header: 'Debtor', sortable: true },
+      {
+        key: 'amount',
+        header: 'Amount',
+        sortable: true,
+        render: (row) => `${row.amount.toString()} ${row.currency}`,
+      },
+      {
+        key: 'dueDateTimestamp',
+        header: 'Due Date',
+        sortable: true,
+        render: (row) => new Date(row.dueDateTimestamp * 1000).toISOString().slice(0, 10),
+      },
+      { key: 'status', header: 'Status', sortable: true },
+    ],
+    [],
+  );
+
   return (
     <KillSwitchGate flagName="fractionalization">
     <div className="bg-white rounded-xl shadow-lg p-6 max-w-2xl mx-auto border border-gray-100">
@@ -321,6 +434,17 @@ export const InvoiceSubmissionWizard: React.FC = () => {
           </div>
         ))}
       </div>
+
+      {invoices && (
+        <div className="mb-6">
+          <DataTable
+            data={derivedInvoices}
+            columns={invoiceColumns}
+            sort={sort}
+            emptyMessage="No invoices yet."
+          />
+        </div>
+      )}
 
       {/* Step 1: Details */}
       {step === 'details' && (
@@ -554,3 +678,5 @@ export const InvoiceSubmissionWizard: React.FC = () => {
     </KillSwitchGate>
   );
 };
+
+export default InvoiceSubmissionWizard;

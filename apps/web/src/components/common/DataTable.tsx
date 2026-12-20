@@ -41,35 +41,48 @@ export function DataTable<T extends Record<string, any>>({
     });
   };
 
+  // Keep the latest columns in a ref so the filter/sort memos only depend on
+  // stable primitives and do not recompute when a parent passes a new array
+  // identity for `columns` on an unrelated re-render.
+  const columnsRef = useRef(columns);
+  columnsRef.current = columns;
+
+  const { columnId: sortColumnId, direction: sortDirection } = sortState;
+
   // Filtered and Sorted data pipeline
   const filteredData = useMemo(() => {
+    const cols = columnsRef.current;
     if (!globalFilter.trim()) return data;
     const query = globalFilter.toLowerCase();
     return data.filter((row) =>
-      columns.some((col) => {
+      cols.some((col) => {
         const val = col.accessor(row);
         return val !== null && val !== undefined && String(val).toLowerCase().includes(query);
       })
     );
-  }, [data, columns, globalFilter]);
+  }, [data, globalFilter]);
+
+  // Resolve the active sort column once per sort column change.
+  const sortColumn = useMemo(
+    () => (sortColumnId ? columnsRef.current.find((c) => c.id === sortColumnId) : undefined),
+    [sortColumnId]
+  );
 
   const sortedData = useMemo(() => {
-    if (!sortState.columnId || !sortState.direction) return filteredData;
-    const col = columns.find((c) => c.id === sortState.columnId);
-    if (!col) return filteredData;
+    if (!sortColumnId || !sortDirection || !sortColumn) return filteredData;
 
     return [...filteredData].sort((a, b) => {
-      const valA = col.accessor(a);
-      const valB = col.accessor(b);
+      const valA = sortColumn.accessor(a);
+      const valB = sortColumn.accessor(b);
 
       if (valA === valB) return 0;
       if (valA === null || valA === undefined) return 1;
       if (valB === null || valB === undefined) return -1;
 
       const comparison = valA < valB ? -1 : 1;
-      return sortState.direction === 'asc' ? comparison : -comparison;
+      return sortDirection === 'asc' ? comparison : -comparison;
     });
-  }, [filteredData, columns, sortState]);
+  }, [filteredData, sortColumn, sortColumnId, sortDirection]);
 
   // Virtualization window calculations
   const totalRows = sortedData.length;
